@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare — Sign In</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .auth-wrap { max-width: 430px; margin: 24px auto; padding: 20px; }
+    .role-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0; }
+    .role-btn { padding: 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; cursor: pointer; font-weight: 600; }
+    .role-btn.active { background: #0f766e; color: #fff; border-color: #0f766e; }
+    .card-box { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 6px 24px rgba(0,0,0,0.06); }
+    .field { width: 100%; padding: 12px; margin: 8px 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; box-sizing: border-box; }
+    .primary-btn { width: 100%; padding: 12px; border: 0; border-radius: 10px; background: #0f766e; color: #fff; font-weight: 600; cursor: pointer; }
+    .msg { margin-top: 10px; font-size: 0.9rem; color: #b91c1c; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="card-box">
+      <h2>MediCare Sign In</h2>
+      <p>Choose how you want to enter the portal.</p>
+
+      <div class="role-tabs">
+        <button id="tabPatient" class="role-btn active" type="button">Patient Portal</button>
+        <button id="tabAdmin" class="role-btn" type="button">Admin Desk</button>
+      </div>
+
+      <div id="patientPanel">
+        <label for="patientName">Your Name (optional)</label>
+        <input id="patientName" class="field" type="text" placeholder="e.g., Rohan" />
+        <button id="patientEnterBtn" class="primary-btn" type="button">Continue as Patient</button>
+      </div>
+
+      <div id="adminPanel" style="display:none;">
+        <label for="adminPin">Admin PIN</label>
+        <input id="adminPin" class="field" type="password" placeholder="Enter PIN (1234)" />
+        <button id="adminLoginBtn" class="primary-btn" type="button">Unlock Admin Portal</button>
+      </div>
+
+      <div id="authMsg" class="msg"></div>
+    </div>
+  </div>
+
+  <script>
+    const tabPatient = document.getElementById("tabPatient");
+    const tabAdmin = document.getElementById("tabAdmin");
+    const patientPanel = document.getElementById("patientPanel");
+    const adminPanel = document.getElementById("adminPanel");
+    const authMsg = document.getElementById("authMsg");
+
+    function setRole(role) {
+      authMsg.textContent = "";
+      const isPatient = role === "patient";
+      tabPatient.classList.toggle("active", isPatient);
+      tabAdmin.classList.toggle("active", !isPatient);
+      patientPanel.style.display = isPatient ? "block" : "none";
+      adminPanel.style.display = isPatient ? "none" : "block";
+    }
+
+    tabPatient.addEventListener("click", () => setRole("patient"));
+    tabAdmin.addEventListener("click", () => setRole("admin"));
+
+    document.getElementById("patientEnterBtn").addEventListener("click", () => {
+      const name = document.getElementById("patientName").value.trim();
+      if (name) localStorage.setItem("medicare_patient_name", name);
+      localStorage.setItem("medicare_role", "patient");
+      window.location.href = "/?app=1";
+    });
+
+    document.getElementById("adminLoginBtn").addEventListener("click", async () => {
+      const pin = document.getElementById("adminPin").value.trim();
+      authMsg.textContent = "Verifying...";
+      try {
+        const res = await fetch("/api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ pin })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          authMsg.textContent = data.error || "Invalid PIN";
+          return;
+        }
+        localStorage.setItem("medicare_role", "admin");
+        window.location.href = "/admin";
+      } catch {
+        authMsg.textContent = "Could not reach server.";
+      }
+    });
+  </script>
+</body>
+</html>

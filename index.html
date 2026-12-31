@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare — Healthcare & Pharmacy</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .shell { max-width: 430px; margin: 0 auto; min-height: 100vh; background: #f8fafc; display: flex; flex-direction: column; position: relative; overflow-x: hidden; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; background: #0f766e; color: #fff; }
+    .topbar-links { display: flex; gap: 8px; align-items: center; }
+    .topbar-links a { color: #fff; text-decoration: none; font-size: 0.85rem; padding: 6px 10px; border: 1px solid rgba(255,255,255,0.35); border-radius: 8px; }
+    .content { padding: 16px; flex: 1; }
+    .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .btn { padding: 10px 12px; border: 0; border-radius: 8px; background: #0f766e; color: #fff; font-weight: 600; cursor: pointer; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-outline { background: #fff; color: #0f766e; border: 1px solid #0f766e; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+    input, select { width: 100%; padding: 9px; margin-top: 6px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; background: #fff; }
+    .bill-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #f0fdfa; border: 1px solid #ccfbf1; display: flex; justify-content: space-between; align-items: center; font-weight: 700; color: #0f172a; }
+    .meta-note { font-size: 0.82rem; color: #475569; margin-top: 4px; }
+    .bottom-nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: #fff; border-top: 1px solid #e2e8f0; }
+    .bottom-nav button { padding: 12px 6px; border: 0; background: transparent; font-weight: 600; cursor: pointer; }
+    .bottom-nav button.active { color: #0f766e; border-top: 2px solid #0f766e; }
+
+    /* Welcome Doctor Splash */
+    .splash { position: fixed; inset: 0; z-index: 50; background: linear-gradient(160deg, #0f766e, #115e59); color: #fff; display: flex; align-items: center; justify-content: center; padding: 24px; transition: opacity 0.45s ease, transform 0.45s ease; }
+    .splash.hide { opacity: 0; transform: translateY(-14px); pointer-events: none; }
+    .splash-card { max-width: 360px; width: 100%; text-align: center; }
+    .bubble { display: inline-block; background: #fff; color: #0f172a; padding: 10px 16px; border-radius: 18px; font-weight: 700; margin-bottom: 14px; animation: popIn 0.5s ease both; }
+    .doctor-hero { width: 190px; height: 190px; object-fit: cover; border-radius: 28px; background: #fff; padding: 6px; box-shadow: 0 16px 36px rgba(0,0,0,0.25); animation: floatDoc 2.4s ease-in-out infinite; }
+    .splash-skip { margin-top: 18px; background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.4); padding: 9px 18px; border-radius: 999px; cursor: pointer; font-weight: 600; }
+
+    /* Per-tab banner images */
+    .tab-banner { display: flex; align-items: center; gap: 12px; background: #f0fdfa; border: 1px solid #ccfbf1; border-radius: 12px; padding: 10px; margin-bottom: 12px; animation: fadeSlide 0.3s ease; }
+    .tab-banner img { width: 64px; height: 64px; object-fit: cover; border-radius: 12px; background: #fff; flex-shrink: 0; }
+    .list-line { padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.9rem; }
+    .list-line:last-child { border-bottom: 0; }
+
+    @keyframes floatDoc { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    @keyframes popIn { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <div id="welcomeSplash" class="splash" aria-live="polite">
+    <div class="splash-card">
+      <div class="bubble">Hi! Welcome to MediCare 👋</div>
+      <div>
+        <img class="doctor-hero" src="assets/welcome-doctor.png" alt="Friendly MediCare doctor" />
+      </div>
+      <p style="margin:14px 0 0; opacity:0.92;">Smart OPD queues & linked pharmacy orders, right on your phone.</p>
+      <button type="button" class="splash-skip" id="enterAppBtn">Enter Portal</button>
+    </div>
+  </div>
+
+  <div class="shell">
+    <header class="topbar">
+      <strong>MediCare</strong>
+      <nav class="topbar-links">
+        <a href="/signin" id="switchRoleLink">Switch Role</a>
+        <a href="/admin" id="adminPortalLink" style="display:none;">Admin Portal</a>
+      </nav>
+    </header>
+
+    <main class="content">
+      <section id="view-home" class="card">
+        <h3>Welcome, <span id="patientGreeting">Patient</span></h3>
+        <p>Book OPD consultancy tokens, track your live queue, or order from linked pharmacies.</p>
+        <div class="row">
+          <button class="btn" type="button" onclick="switchTab('consult')">Book Doctor Token</button>
+          <button class="btn btn-outline" type="button" onclick="switchTab('pharma')">Order Medicines</button>
+        </div>
+      </section>
+
+      <section id="view-consult" class="card" style="display:none;">
+        <div id="consultBannerSlot"></div>
+        <h3>Doctor Consultancy & Token</h3>
+        <label>Patient Name <input id="patientName" type="text" placeholder="Rohan" /></label>
+        <label>Condition <input id="disease" type="text" placeholder="Fever / General Checkup" /></label>
+        <label>Hospital
+          <select id="hospital"></select>
+        </label>
+        <label>Doctor
+          <select id="doctor"></select>
+        </label>
+        <div id="doctorMeta" class="meta-note"></div>
+        <label>Available Slot
+          <select id="slot"></select>
+        </label>
+        <div class="row">
+          <button class="btn" type="button" id="bookTokenBtn">Issue Token</button>
+        </div>
+        <div id="tokenResult" style="margin-top:10px;"></div>
+      </section>
+
+      <section id="view-pharma" class="card" style="display:none;">
+        <div id="pharmaBannerSlot"></div>
+        <h3>Linked Pharmacy Order</h3>
+        <label>Pharmacy
+          <select id="pharmacyName">
+            <option>MediCare Central Pharmacy</option>
+            <option>HealthPlus 24x7</option>
+            <option>Apollo Life Pharmacy</option>
+            <option>MedPlus Care Store</option>
+            <option>Wellness Forever Chemist</option>
+          </select>
+        </label>
+        <div class="grid-2">
+          <label>Medicine
+            <select id="medSelect"></select>
+          </label>
+          <label>Qty
+            <input id="medQty" type="number" min="1" max="20" value="1" />
+          </label>
+        </div>
+        <div class="bill-box">
+          <span>Auto-Calculated Total</span>
+          <span id="autoTotalText">₹0</span>
+        </div>
+        <div class="row">
+          <button class="btn" type="button" id="placeOrderBtn">Place Order</button>
+        </div>
+        <div id="orderResult" style="margin-top:10px;"></div>
+      </section>
+
+      <section class="card">
+        <h4>Live Token Queue</h4>
+        <div id="queueList">Loading...</div>
+      </section>
+
+      <section class="card">
+        <h4>My Pharmacy Orders</h4>
+        <div id="orderTrackerList">No orders placed yet.</div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button type="button" id="nav-home" class="active" onclick="switchTab('home')">Home</button>
+      <button type="button" id="nav-consult" onclick="switchTab('consult')">Consult</button>
+      <button type="button" id="nav-pharma" onclick="switchTab('pharma')">Pharmacy</button>
+    </nav>
+  </div>
+
+  <script>
+    const HOSPITAL_DATA = {
+      "Apollo Clinic": [
+        { name: "Dr. Rao (General Medicine)", fee: 350, slots: ["09:30 AM", "10:15 AM", "11:00 AM"] },
+        { name: "Dr. Nair (ENT Specialist)", fee: 450, slots: ["02:00 PM", "03:00 PM", "04:15 PM"] }
+      ],
+      "City Care Hospital": [
+        { name: "Dr. Mehta (Physician)", fee: 300, slots: ["10:00 AM", "11:30 AM", "01:00 PM"] },
+        { name: "Dr. Kulkarni (Cardiology)", fee: 600, slots: ["04:30 PM", "05:30 PM", "06:30 PM"] }
+      ],
+      "Sunrise Multi-Specialty": [
+        { name: "Dr. Verma (Orthopedics)", fee: 500, slots: ["09:00 AM", "10:30 AM", "12:00 PM"] },
+        { name: "Dr. Iyer (Dermatology)", fee: 400, slots: ["03:30 PM", "04:45 PM", "06:00 PM"] }
+      ],
+      "KIMS Health Hub": [
+        { name: "Dr. Reddy (Pediatrics)", fee: 350, slots: ["08:30 AM", "09:45 AM", "11:15 AM"] },
+        { name: "Dr. Sen (Pulmonology)", fee: 550, slots: ["02:30 PM", "03:45 PM", "05:00 PM"] }
+      ],
+      "Mercy General Medical": [
+        { name: "Dr. Joshi (Internal Medicine)", fee: 300, slots: ["11:00 AM", "12:30 PM", "02:00 PM"] },
+        { name: "Dr. Khan (Diabetology)", fee: 450, slots: ["05:00 PM", "06:15 PM", "07:15 PM"] }
+      ]
+    };
+
+    const MEDICINES = [
+      { name: "Paracetamol 500mg (Strip)", price: 45 },
+      { name: "Azithromycin 500mg (Pack)", price: 135 },
+      { name: "Cetirizine 10mg (Strip)", price: 60 },
+      { name: "Pantoprazole 40mg (Strip)", price: 110 },
+      { name: "ORS Electrolyte Pack", price: 35 },
+      { name: "Vitamin D3 60K (Capsule)", price: 140 }
+    ];
+
+    const hospitalEl = document.getElementById("hospital");
+    const doctorEl = document.getElementById("doctor");
+    const slotEl = document.getElementById("slot");
+    const doctorMetaEl = document.getElementById("doctorMeta");
+    const bookTokenBtn = document.getElementById("bookTokenBtn");
+
+    function populateHospitals() {
+      hospitalEl.innerHTML = Object.keys(HOSPITAL_DATA)
+        .map(h => `<option value="${h}">${h}</option>`)
+        .join("");
+      syncDoctorsForHospital();
+    }
+
+    function syncDoctorsForHospital() {
+      const docs = HOSPITAL_DATA[hospitalEl.value] || [];
+      doctorEl.innerHTML = docs
+        .map((d, i) => `<option value="${i}">${d.name}</option>`)
+        .join("");
+      syncSlotsForDoctor();
+    }
+
+    function syncSlotsForDoctor() {
+      const docs = HOSPITAL_DATA[hospitalEl.value] || [];
+      const doc = docs[Number(doctorEl.value)] || docs[0];
+      if (!doc) return;
+      slotEl.innerHTML = doc.slots.map(s => `<option value="${s}">${s}</option>`).join("");
+      doctorMetaEl.textContent = `Fee: ₹${doc.fee} • ${doc.slots.length} slots available today`;
+      bookTokenBtn.textContent = `Issue Token (₹${doc.fee})`;
+    }
+
+    hospitalEl.addEventListener("change", syncDoctorsForHospital);
+    doctorEl.addEventListener("change", syncSlotsForDoctor);
+    populateHospitals();
+
+    const medSelectEl = document.getElementById("medSelect");
+    const medQtyEl = document.getElementById("medQty");
+    const autoTotalTextEl = document.getElementById("autoTotalText");
+
+    medSelectEl.innerHTML = MEDICINES
+      .map((m, i) => `<option value="${i}">${m.name} — ₹${m.price}</option>`)
+      .join("");
+
+    function getAutoBill() {
+      const med = MEDICINES[Number(medSelectEl.value)] || MEDICINES[0];
+      const qty = Math.max(1, parseInt(medQtyEl.value, 10) || 1);
+      medQtyEl.value = qty;
+      return { label: `${med.name} x${qty}`, total: med.price * qty };
+    }
+
+    function updateAutoBillUI() {
+      const bill = getAutoBill();
+      autoTotalTextEl.textContent = `₹${bill.total}`;
+    }
+
+    medSelectEl.addEventListener("change", updateAutoBillUI);
+    medQtyEl.addEventListener("input", updateAutoBillUI);
+    updateAutoBillUI();
+
+    const savedRole = localStorage.getItem("medicare_role");
+    const savedName = localStorage.getItem("medicare_patient_name");
+    if (savedRole === "admin") {
+      document.getElementById("adminPortalLink").style.display = "inline-block";
+    }
+    if (savedName) {
+      document.getElementById("patientGreeting").textContent = savedName;
+      document.getElementById("patientName").value = savedName;
+    }
+
+    const splash = document.getElementById("welcomeSplash");
+    function dismissSplash() {
+      splash.classList.add("hide");
+      sessionStorage.setItem("medicare_splash_seen", "1");
+    }
+    document.getElementById("enterAppBtn").addEventListener("click", dismissSplash);
+    if (sessionStorage.getItem("medicare_splash_seen") === "1") {
+      splash.style.display = "none";
+    } else {
+      setTimeout(dismissSplash, 2400);
+    }
+
+    function mountTabBanner(tab) {
+      if (tab === "consult") {
+        const slot = document.getElementById("consultBannerSlot");
+        if (!slot.innerHTML) {
+          slot.innerHTML = `
+            <div class="tab-banner">
+              <img src="assets/consult-doctor.png" alt="Doctor consultancy" />
+              <div><strong>OPD Consultancy</strong><br><small>Doctors & timings update per hospital.</small></div>
+            </div>`;
+        }
+      }
+      if (tab === "pharma") {
+        const slot = document.getElementById("pharmaBannerSlot");
+        if (!slot.innerHTML) {
+          slot.innerHTML = `
+            <div class="tab-banner">
+              <img src="assets/pharmacy-bag.png" alt="Pharmacy order" />
+              <div><strong>Linked Pharmacy</strong><br><small>Totals are calculated automatically.</small></div>
+            </div>`;
+        }
+      }
+    }
+
+    function switchTab(tab) {
+      mountTabBanner(tab);
+      ["home", "consult", "pharma"].forEach(t => {
+        document.getElementById("view-" + t).style.display = t === tab ? "block" : "none";
+        document.getElementById("nav-" + t).classList.toggle("active", t === tab);
+      });
+    }
+
+    const myOrderCodes = JSON.parse(localStorage.getItem("medicare_my_orders") || "[]");
+
+    async function loadQueue() {
+      const res = await fetch("/api/tokens");
+      const tokens = await res.json();
+      const box = document.getElementById("queueList");
+      if (!tokens.length) {
+        box.textContent = "No active tokens yet.";
+        return;
+      }
+      box.innerHTML = tokens.slice(0, 5).map(t => {
+        const ahead = Math.max(0, t.token_number - t.current_token);
+        const mins = ahead * 5;
+        const alertText = ahead === 0 ? "Your turn!" : ahead === 1 ? "Next up (~5 min)" : `~${mins} min wait`;
+        return `<div class="list-line"><strong>${t.token_code}</strong> — ${t.hospital} • ${t.doctor} (${t.slot}) | Current: ${t.current_token}/${t.token_number} (${ahead} ahead, ${alertText}) | ${t.status}</div>`;
+      }).join("");
+    }
+
+    async function loadOrders() {
+      const res = await fetch("/api/orders");
+      const orders = await res.json();
+      const box = document.getElementById("orderTrackerList");
+      const mine = myOrderCodes.length
+        ? orders.filter(o => myOrderCodes.includes(o.order_code))
+        : orders.slice(0, 5);
+      if (!mine.length) {
+        box.textContent = "No orders placed yet.";
+        return;
+      }
+      box.innerHTML = mine.slice(0, 5).map(o =>
+        `<div class="list-line"><strong>${o.order_code}</strong> — ${o.pharmacy} | ₹${o.total} | <strong>${o.status}</strong></div>`
+      ).join("");
+    }
+
+    bookTokenBtn.addEventListener("click", async () => {
+      bookTokenBtn.disabled = true;
+      try {
+        const hospital = hospitalEl.value;
+        const docs = HOSPITAL_DATA[hospital] || [];
+        const doc = docs[Number(doctorEl.value)] || docs[0];
+        const payload = {
+          patientName: document.getElementById("patientName").value.trim() || "Guest Patient",
+          disease: document.getElementById("disease").value.trim() || "General Checkup",
+          hospital,
+          doctor: doc.name,
+          slot: slotEl.value,
+          fee: doc.fee,
+          currentToken: 1
+        };
+        const res = await fetch("/api/tokens", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        document.getElementById("tokenResult").textContent = res.ok
+          ? `Issued ${data.token_code} (Token #${data.token_number}) at ${hospital} — ${data.slot}`
+          : (data.error || "Failed to book token");
+        loadQueue();
+      } finally {
+        bookTokenBtn.disabled = false;
+      }
+    });
+
+    document.getElementById("placeOrderBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("placeOrderBtn");
+      const resultEl = document.getElementById("orderResult");
+      const bill = getAutoBill();
+
+      btn.disabled = true;
+      try {
+        const res = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pharmacy: document.getElementById("pharmacyName").value,
+            items: [bill.label],
+            total: bill.total
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          resultEl.textContent = data.error || "Failed to place order";
+          return;
+        }
+        myOrderCodes.unshift(data.order_code);
+        localStorage.setItem("medicare_my_orders", JSON.stringify(myOrderCodes.slice(0, 20)));
+        resultEl.textContent = `Order placed: ${data.order_code} (Auto total: ₹${bill.total})`;
+        loadOrders();
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadQueue();
+    loadOrders();
+    setInterval(loadQueue, 5000);
+    setInterval(loadOrders, 5000);
+  </script>
+</body>
+</html>

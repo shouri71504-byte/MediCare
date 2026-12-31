@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediCare — Admin Desk</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f1f5f9; margin: 0; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; background: #0f172a; color: #fff; gap: 10px; flex-wrap: wrap; }
+    .topbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .topbar-actions a, .topbar-actions button { color: #fff; background: #334155; border: 0; padding: 7px 12px; border-radius: 8px; text-decoration: none; cursor: pointer; font-size: 0.9rem; }
+    .wrap { max-width: 1040px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 9px; border-bottom: 1px solid #e2e8f0; font-size: 0.9rem; vertical-align: middle; }
+    button.action { padding: 6px 10px; border: 0; border-radius: 7px; background: #0f766e; color: #fff; cursor: pointer; }
+    button.danger { background: #991b1b; }
+    select.status-sel { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .msg { color: #b91c1c; margin-top: 8px; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <strong>MediCare Admin Desk</strong>
+    <div class="topbar-actions">
+      <a href="/">Patient Portal</a>
+      <a href="/signin">Switch Role</a>
+      <button type="button" id="clearDemoBtn" class="danger">Clear Demo Data</button>
+      <button type="button" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <section id="loginCard" class="card" style="max-width:420px; margin: 40px auto;">
+      <h3>Staff PIN Login</h3>
+      <p>Enter your Admin PIN to manage OPD queues and pharmacy orders.</p>
+      <input id="pinInput" type="password" placeholder="Enter PIN" style="width:100%; padding:10px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px;" />
+      <button type="button" id="unlockBtn" class="action" style="width:100%; margin-top:10px; padding:11px;">Unlock Desk</button>
+      <div id="loginMsg" class="msg"></div>
+    </section>
+
+    <main id="deskPanel" style="display:none;">
+      <section class="card">
+        <h3>OPD Token Queue</h3>
+        <table>
+          <thead>
+            <tr><th>Token</th><th>Patient</th><th>Doctor</th><th>Progress</th><th>Status</th><th>Action</th></tr>
+          </thead>
+          <tbody id="tokensBody"></tbody>
+        </table>
+      </section>
+
+      <section class="card">
+        <div class="toolbar">
+          <h3 style="margin:0;">Pharmacy Orders</h3>
+          <label>Store Filter:
+            <select id="pharmacyFilter" class="status-sel">
+  <option value="ALL">All Pharmacies</option>
+  <option value="MediCare Central Pharmacy">MediCare Central Pharmacy</option>
+  <option value="HealthPlus 24x7">HealthPlus 24x7</option>
+  <option value="Apollo Life Pharmacy">Apollo Life Pharmacy</option>
+  <option value="MedPlus Care Store">MedPlus Care Store</option>
+  <option value="Wellness Forever Chemist">Wellness Forever Chemist</option>
+</select>
+          </label>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Order</th><th>Pharmacy</th><th>Items</th><th>Total</th><th>Status</th><th>Update</th></tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const loginCard = document.getElementById("loginCard");
+    const deskPanel = document.getElementById("deskPanel");
+    const loginMsg = document.getElementById("loginMsg");
+    const pharmacyFilter = document.getElementById("pharmacyFilter");
+    const STATUSES = ["Order Placed", "Preparing", "Ready", "Dispatched", "Cancelled"];
+
+    function showDesk(authed) {
+      loginCard.style.display = authed ? "none" : "block";
+      deskPanel.style.display = authed ? "block" : "none";
+      if (authed) loadDeskData();
+    }
+
+    async function checkStatus() {
+      const res = await fetch("/api/admin/status", { credentials: "same-origin" });
+      const data = await res.json();
+      showDesk(Boolean(data.authenticated));
+    }
+
+    async function loadDeskData() {
+      const [tRes, oRes] = await Promise.all([
+        fetch("/api/tokens", { credentials: "same-origin" }),
+        fetch("/api/orders", { credentials: "same-origin" })
+      ]);
+      if (tRes.status === 401 || oRes.status === 401) return showDesk(false);
+
+      const tokens = await tRes.json();
+      const orders = await oRes.json();
+      const selectedStore = pharmacyFilter.value;
+      const filteredOrders = selectedStore === "ALL"
+        ? orders
+        : orders.filter(o => o.pharmacy === selectedStore);
+
+      document.getElementById("tokensBody").innerHTML = tokens.length ? tokens.map(t => `
+        <tr>
+          <td>${t.token_code}</td>
+          <td>${t.patient_name}</td>
+          <td>${t.doctor}</td>
+          <td>${t.current_token} / ${t.token_number}</td>
+          <td>${t.status}</td>
+          <td><button class="action" type="button" onclick="advanceToken(${t.id})">Call Next</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="6">No tokens yet.</td></tr>`;
+
+      document.getElementById("ordersBody").innerHTML = filteredOrders.length ? filteredOrders.map(o => {
+        const itemsText = Array.isArray(o.items) ? o.items.join(", ") : "";
+        const options = STATUSES.map(s => `<option value="${s}" ${o.status === s ? "selected" : ""}>${s}</option>`).join("");
+        return `
+          <tr>
+            <td>${o.order_code}</td>
+            <td>${o.pharmacy}</td>
+            <td>${itemsText}</td>
+            <td>₹${o.total}</td>
+            <td>${o.status}</td>
+            <td><select class="status-sel" onchange="updateOrderStatus(${o.id}, this.value)">${options}</select></td>
+          </tr>
+        `;
+      }).join("") : `<tr><td colspan="6">No orders for this filter.</td></tr>`;
+    }
+
+    async function advanceToken(id) {
+      const res = await fetch(`/api/tokens/${id}/advance`, { method: "POST", credentials: "same-origin" });
+      if (res.status === 401) return showDesk(false);
+      loadDeskData();
+    }
+
+    async function updateOrderStatus(id, status) {
+      const res = await fetch(`/api/orders/${id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ status })
+      });
+      if (res.status === 401) return showDesk(false);
+      loadDeskData();
+    }
+
+    pharmacyFilter.addEventListener("change", loadDeskData);
+
+    document.getElementById("clearDemoBtn").addEventListener("click", async () => {
+      if (!confirm("Delete all tokens and orders from medicare.db?")) return;
+      const res = await fetch("/api/admin/clear-test-data", { method: "POST", credentials: "same-origin" });
+      if (res.status === 401) return showDesk(false);
+      loadDeskData();
+    });
+
+    document.getElementById("unlockBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("unlockBtn");
+      btn.disabled = true;
+      const pin = document.getElementById("pinInput").value.trim();
+      loginMsg.textContent = "Checking...";
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ pin })
+      });
+      const data = await res.json();
+      btn.disabled = false;
+      if (!res.ok) {
+        loginMsg.textContent = data.error || "Invalid PIN";
+        return;
+      }
+      localStorage.setItem("medicare_role", "admin");
+      loginMsg.textContent = "";
+      showDesk(true);
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin" });
+      localStorage.removeItem("medicare_role");
+      showDesk(false);
+      window.location.href = "/signin";
+    });
+
+    checkStatus();
+    setInterval(() => {
+      if (deskPanel.style.display !== "none") loadDeskData();
+    }, 5000);
+  </script>
+</body>
+</html>
