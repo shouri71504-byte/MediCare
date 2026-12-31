@@ -308,9 +308,9 @@ def clear_test_data():
     conn.close()
     return jsonify({"ok": True})
 
-
+init_db()
 if __name__ == "__main__":
-    init_db()
+    
     if os.environ.get("MEDICARE_BACKUP_ON_START") == "1":
         backup_db()
     debug_mode = os.environ.get("MEDICARE_DEBUG", "0") == "1"
